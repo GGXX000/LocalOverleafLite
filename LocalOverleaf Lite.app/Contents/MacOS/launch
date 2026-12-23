@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+set -u
+
+PROJECT_DIR="$(cd "$(dirname "$0")/../../.." && pwd)"
+PORT=8765
+URL="http://127.0.0.1:${PORT}"
+LOG_DIR="${PROJECT_DIR}/data"
+LOG_FILE="${LOG_DIR}/localoverleaf.log"
+LAUNCH_LOG="${LOG_DIR}/localoverleaf-launch.log"
+PID_FILE="${LOG_DIR}/localoverleaf.pid"
+NO_OPEN="${LOCAL_OVERLEAF_NO_OPEN:-0}"
+mkdir -p "$LOG_DIR"
+: >"$LAUNCH_LOG"
+
+if /usr/bin/curl --noproxy '*' -fsS --max-time 1 "${URL}/api/status" >/dev/null 2>&1; then
+    if [ "$NO_OPEN" != "1" ]; then
+        /usr/bin/open "$URL"
+    fi
+    exit 0
+fi
+
+/usr/bin/osascript - "$PROJECT_DIR" "$URL" "$LOG_FILE" "$PID_FILE" "$LAUNCH_LOG" "$NO_OPEN" <<'APPLESCRIPT'
+on run argv
+    set projectDir to item 1 of argv
+    set serverURL to item 2 of argv
+    set logFile to item 3 of argv
+    set pidFile to item 4 of argv
+    set launchLog to item 5 of argv
+    set noOpen to item 6 of argv
+    set appFile to projectDir & "/app.py"
+    set openCommand to "/usr/bin/open " & quoted form of serverURL
+    if noOpen is "1" then set openCommand to ":"
+
+    set commandText to "cd " & quoted form of projectDir & "; "
+    set commandText to commandText & "export LOCAL_OVERLEAF_PORT=8765; "
+    set commandText to commandText & "export PATH='/opt/homebrew/bin:/usr/local/bin:/Library/TeX/texbin:'$PATH; "
+    set commandText to commandText & ": >" & quoted form of logFile & "; nohup python3 " & quoted form of appFile & " >>" & quoted form of logFile & " 2>&1 </dev/null & "
+    set commandText to commandText & "echo $! >" & quoted form of pidFile & "; "
+    set commandText to commandText & "for i in $(seq 1 80); do "
+    set commandText to commandText & "if /usr/bin/curl --noproxy '*' -fsS --max-time 1 " & quoted form of (serverURL & "/api/status") & " >/dev/null 2>&1; then "
+    set commandText to commandText & openCommand & "; exit 0; fi; sleep 0.25; done; "
+    set commandText to commandText & "echo 'LocalOverleaf Lite 启动失败，请查看 localoverleaf.log。' >" & quoted form of launchLog & "; exit 1"
+
+    tell application "Terminal"
+        do script commandText
+        delay 0.5
+        try
+            set visible of front window to false
+        end try
+    end tell
+end run
+APPLESCRIPT
+
+APPLEScript_RESULT=$?
+if [ "$APPLEScript_RESULT" -ne 0 ]; then
+    echo "无法启动隐藏的 Terminal。请允许 LocalOverleaf Lite 控制 Terminal，或查看项目日志。" >"$LAUNCH_LOG"
+    /usr/bin/osascript \
+        -e 'display dialog "无法启动后台 Terminal。请在系统设置中允许 LocalOverleaf Lite 控制 Terminal。" buttons {"好"} default button "好" with title "LocalOverleaf Lite"'
+    exit 1
+fi
+
+exit 0

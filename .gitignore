@@ -1,0 +1,40 @@
+# Publish the application files, not local projects or other top-level data.
+/*
+!/.gitignore
+!/README.md
+!/app.py
+!/dev_server.py
+!/project_app.py
+!/run.sh
+!/setup.sh
+!/start_localoverleaf.command
+!/start_localoverleaf.sh
+!/stop_localoverleaf.command
+!/tests/
+!/web/
+!/LocalOverleaf Lite.app/
+
+/tests/*
+!/tests/*.py
+/web/*
+!/web/*.html
+!/web/*.css
+!/web/*.js
+/LocalOverleaf Lite.app/Contents/Resources/*
+!/LocalOverleaf Lite.app/Contents/Resources/AppIcon.icns
+
+# Local secrets, caches and editor state.
+.DS_Store
+__pycache__/
+*.py[cod]
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.log
+*.local
+*.local.*
+.idea/
+.vscode/
